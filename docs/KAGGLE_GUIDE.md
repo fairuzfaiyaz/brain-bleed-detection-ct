@@ -63,9 +63,10 @@ verify your phone number in your Kaggle account settings and reload the page.
 
 ## 7. Start the real run
 
-1. Click **Add Input**, find your own `step1_patient_ids` notebook (filter by your work or by
-   notebooks), and click the **+**. This is optional. Without it, the run reads the headers
-   itself and uses up GPU time.
+1. Click **Add Input**, find your own step 1 notebook (filter by your work or by notebooks), and
+   click the **+**. Kaggle may have given it an automatic name, such as `notebook1a2b3c4d5e`. To
+   check, open step 1 and look at the name at the top. This is optional. Without it, the run reads
+   the headers itself and uses up GPU time.
 2. In the Settings cell, change `QUICK_TEST = True` to `QUICK_TEST = False`.
 3. Click **Save Version**, then choose **Save & Run All (Commit)**. Under **Advanced Settings**,
    check that it runs with the GPU.
@@ -73,7 +74,8 @@ verify your phone number in your Kaggle account settings and reload the page.
 5. Stop the open session with the power button, so it does not use up your GPU hours.
 
 You can close the browser now. Kaggle runs a fresh copy from the first cell and prints its progress
-in the version's **Logs**. Kaggle gives about 30 GPU hours a week and stops a run at 12 hours.
+in the version's **Logs**. If step 1 is attached, they say **Using ... patient IDs from step 1**.
+Kaggle gives about 30 GPU hours a week and stops a run at 12 hours.
 
 ## 8. Get the results
 
