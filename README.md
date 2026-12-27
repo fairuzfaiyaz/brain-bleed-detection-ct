@@ -33,9 +33,10 @@ AUC of each output, measured on patients the model never saw.
 
 ## Train it on Kaggle
 
-Follow the [step-by-step guide](docs/KAGGLE_GUIDE.md). It uses
-[notebooks/brain_bleed_kaggle.ipynb](notebooks/brain_bleed_kaggle.ipynb), which runs on a free
-Kaggle GPU and needs no installation.
+Follow the [step-by-step guide](docs/KAGGLE_GUIDE.md). It uses two notebooks that need no
+installation: [step 1](notebooks/step1_patient_ids.ipynb) collects the patient IDs without a GPU,
+and [the main notebook](notebooks/brain_bleed_kaggle.ipynb) trains and scores the model on a free
+Kaggle GPU.
 
 ## Demo app
 
@@ -60,7 +61,7 @@ computer. Its built-in examples are computer-made shapes, not real scans.
 | `bleed/heatmap.py` | Heatmap pictures |
 | `bleed/synthetic.py` | Fake CT files for the tests and the demo |
 | `app.py` | Demo app |
-| `scripts/build_notebook.py` | Builds the Kaggle notebook from `bleed/` |
+| `scripts/build_notebook.py` | Builds the Kaggle notebooks from `bleed/` |
 
 Run the tests, which use only fake scans:
 

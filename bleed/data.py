@@ -108,6 +108,22 @@ def scan_patient_ids(folder, images, workers=16, max_minutes=90, limit=None, see
     return pd.Series(dict(rows), name="patient")
 
 
+def save_patient_ids(patients, path):
+    patients.rename_axis("image").to_csv(path)
+
+
+def load_patient_ids(input_dir, skip):
+    """Patient IDs saved by the step 1 notebook, or None if it is not attached.
+
+    `skip` names the competition folders, which are far too large to search.
+    """
+    for folder in sorted(Path(input_dir).iterdir()):
+        if folder.name not in skip:
+            for path in folder.rglob("patient_ids.csv"):
+                return pd.read_csv(path, index_col="image", dtype=str)["patient"]
+    return None
+
+
 def choose_patients(patients, n_patients, seed=0):
     """Keep every scanned slice of a random subset of patients."""
     ids = np.sort(patients.unique())

@@ -1,9 +1,12 @@
-"""Build notebooks/brain_bleed_kaggle.ipynb from the code in bleed/.
+"""Build the two Kaggle notebooks from the code in bleed/.
+
+step1_patient_ids.ipynb    CPU only: reads the patient ID of every file, once
+brain_bleed_kaggle.ipynb   everything else; uses the step 1 output if it is attached
 
     python scripts/build_notebook.py
 
-The notebook carries its own copy of the code, so it runs on Kaggle as one file.
-Edit bleed/*.py, then run this script again. Do not edit the notebook by hand.
+Each notebook carries its own copy of the code, so it runs on Kaggle as one file.
+Edit bleed/*.py, then run this script again. Do not edit the notebooks by hand.
 """
 
 from pathlib import Path
@@ -12,7 +15,7 @@ import nbformat
 from nbformat.v4 import new_code_cell, new_markdown_cell, new_notebook
 
 ROOT = Path(__file__).resolve().parent.parent
-OUT = ROOT / "notebooks" / "brain_bleed_kaggle.ipynb"
+FOLDER = ROOT / "notebooks"
 MODULES = ["__init__", "data", "model", "train", "evaluate", "heatmap"]
 
 INTRO = """\
@@ -24,11 +27,12 @@ or **subdural**. Data: RSNA Intracranial Hemorrhage Detection.
 
 **Before you run it**, in the editor:
 1. **Add Input**: the competition *RSNA Intracranial Hemorrhage Detection*.
-2. **Settings > Accelerator > GPU T4 x2**.
-3. **Settings > Turn on internet**.
+2. **Settings > Turn on internet**.
+3. **Settings > Accelerator > GPU T4 x2**. The quick test also works without a GPU.
+4. Optional: **Add Input**, the output of the *step 1 patient IDs* notebook. It saves GPU time.
 
 Run it once with `QUICK_TEST = True`. If it reaches "ALL DONE", set `QUICK_TEST = False`
-and use **Save Version > Save & Run All (Commit)**.
+and use **Save Version > Save & Run All (Commit)** with the GPU on.
 
 **Keep this notebook private.** The dataset is for non-commercial use and may not be
 redistributed, and the output folder `private_do_not_share` holds pictures of real scans.
@@ -52,26 +56,14 @@ if QUICK_TEST:
     HEADER_LIMIT, EPOCHS = 4000, 1
 """
 
-CHECKS = """\
+FIND_DATA = """\
 import os, shutil, zipfile
 from pathlib import Path
-import torch
+try:
+    import pydicom
+except ImportError:  # needs the internet to be on
+    %pip install -q pydicom
 
-# 1. GPU
-fix = "In the editor choose Settings > Accelerator > GPU T4 x2, then run again."
-if torch.cuda.is_available():
-    device = torch.device("cuda")
-    try:
-        torch.nn.Conv2d(3, 8, 3).to(device)(torch.rand(1, 3, 32, 32, device=device))
-    except Exception as e:
-        raise RuntimeError(f"This GPU does not work with this PyTorch. {fix}") from e
-    print("GPU:", torch.cuda.get_device_name(0))
-elif os.environ.get("BLEED_ALLOW_CPU"):  # only for testing outside Kaggle
-    device = torch.device("cpu")
-else:
-    raise RuntimeError(f"No GPU found. {fix}")
-
-# 2. Competition data
 slug = "rsna-intracranial-hemorrhage-detection"
 places = [Path("/kaggle/input") / a / b for a in (slug, f"competitions/{slug}") for b in ("", slug)]
 DATA = next((p for p in places if (p / "stage_2_train.csv").exists()), None)
@@ -81,18 +73,37 @@ if DATA is None:
 TRAIN_DIR = DATA / "stage_2_train"
 print("Data:", DATA)
 
-# 3. Folders. Images go to scratch space, which Kaggle deletes after the run.
+# Images go to scratch space, which Kaggle deletes after the run.
 WORK, SCRATCH = Path("/kaggle/working"), Path("/tmp/bleed")
 SCRATCH.mkdir(parents=True, exist_ok=True)
 os.chdir(WORK)
 Path("bleed").mkdir(exist_ok=True)
 """
 
+FIND_GPU = """\
+import torch
+
+fix = "In the editor choose Settings > Accelerator > GPU T4 x2, then run again."
+if torch.cuda.is_available():
+    device = torch.device("cuda")
+    try:
+        torch.nn.Conv2d(3, 8, 3).to(device)(torch.rand(1, 3, 32, 32, device=device))
+    except Exception as e:
+        raise RuntimeError(f"This GPU does not work with this PyTorch. {fix}") from e
+    print("GPU:", torch.cuda.get_device_name(0))
+elif QUICK_TEST:
+    device = torch.device("cpu")
+    IMAGE_SIZE, HEADER_LIMIT = 128, 2000
+    print("No GPU: running a smaller quick test on the CPU")
+else:
+    raise RuntimeError(f"The real training run needs a GPU. {fix}")
+"""
+
 PRETRAINED = """\
 from bleed import CLASSES, data, evaluate, heatmap, model as M, train
 
 try:
-    model = M.build_model(pretrained=not os.environ.get("BLEED_ALLOW_CPU"))
+    model = M.build_model(pretrained=not os.environ.get("BLEED_OFFLINE"))
 except Exception as e:
     raise RuntimeError("Could not download the pretrained weights. In the editor choose "
                        "Settings > Turn on internet, then run again.") from e
@@ -106,9 +117,15 @@ print(f"{len(labels):,} slices")
 """
 
 PATIENTS = """\
-print("Reading patient IDs")
-patients = data.scan_patient_ids(TRAIN_DIR, labels.index, max_minutes=MAX_SCAN_MINUTES,
-                                 limit=HEADER_LIMIT, seed=SEED)
+patients = data.load_patient_ids("/kaggle/input", skip=(slug, "competitions"))
+if patients is None:
+    print("Reading patient IDs")
+    patients = data.scan_patient_ids(TRAIN_DIR, labels.index, max_minutes=MAX_SCAN_MINUTES,
+                                     limit=HEADER_LIMIT, seed=SEED)
+else:
+    print(f"Using {len(patients):,} patient IDs from step 1")
+    if HEADER_LIMIT:
+        patients = patients.sample(min(HEADER_LIMIT, len(patients)), random_state=SEED)
 table = labels.join(data.choose_patients(patients, N_PATIENTS, SEED), how="inner")
 print(f"Subset: {table['patient'].nunique():,} patients, {len(table):,} slices")
 """
@@ -168,34 +185,50 @@ print("model.pt: trained weights, for the demo app")
 """
 
 
-def build():
-    md, code = new_markdown_cell, new_code_cell
-    cells = [md(INTRO), md("## 1. Settings"), code(SETTINGS),
-             md("## 2. Check the GPU and the data"), code(CHECKS),
-             md("## 3. Project code\nThese cells write the project's Python files, the same "
-                "ones as in the GitHub repo.")]
-    for m in MODULES:
+STEP1_INTRO = """\
+# Step 1: read the patient IDs
+
+The patient ID is stored only inside each DICOM file. This notebook reads the header of every
+training file once and saves the result, so the training notebook does not have to. It needs
+**no GPU** and no internet.
+
+1. **Add Input**: the competition *RSNA Intracranial Hemorrhage Detection*.
+2. **Save Version > Save & Run All (Commit)**. You can close the browser while it runs.
+
+**Keep this notebook private.** The dataset may not be redistributed.
+"""
+
+STEP1_SCAN = """\
+from bleed import data
+
+labels = data.load_labels(DATA / "stage_2_train.csv")
+print(f"{len(labels):,} slices")
+patients = data.scan_patient_ids(TRAIN_DIR, labels.index, max_minutes=600)
+data.save_patient_ids(patients, WORK / "patient_ids.csv")
+"""
+
+STEP1_SUMMARY = """\
+per_patient = patients.value_counts()
+print(f"{len(patients):,} slices from {len(per_patient):,} patients")
+print(f"Slices per patient: median {per_patient.median():.0f}")
+table = labels.join(patients, how="inner")
+found = {c: table.loc[table[c] == 1, "patient"].nunique() for c in labels.columns}
+print("Patients with each bleed:", found)
+print("ALL DONE: patient_ids.csv saved")
+"""
+
+
+def source_cells(modules):
+    cells = [new_markdown_cell(
+        "## Project code\nThese cells write the project's Python files, the same ones as in "
+        "the GitHub repo.")]
+    for m in modules:
         source = (ROOT / "bleed" / f"{m}.py").read_text().rstrip()
-        cells.append(code(f"%%writefile bleed/{m}.py\n{source}"))
-    cells += [
-        md("## 4. Pretrained model"), code(PRETRAINED),
-        md("## 5. Labels\nOne row per image and subtype becomes one row per image, after "
-           "dropping duplicate rows."), code(LABELS),
-        md("## 6. Choose the patients\nThe patient ID is only in each file's header, so this "
-           "reads the headers of all files in parallel. It is the slow part before training "
-           "and prints the time left."), code(PATIENTS),
-        md("## 7. Prepare the images\nRaw pixels to Hounsfield units, then three contrast "
-           "windows as the three color channels."), code(CACHE),
-        md("## 8. Split by patient\nCheck the counts: a subtype with few validation patients "
-           "will have an uncertain score."), code(SPLIT),
-        md("## 9. Train"), code(TRAIN),
-        md("## 10. Scores per output\n`log_loss` should be below `baseline_log_loss`. "
-           "`auc_low` and `auc_high` are a 95% interval over patients, left empty when "
-           "fewer than 5 validation patients have that bleed."), code(EVALUATE),
-        code(CHARTS),
-        md("## 11. Heatmaps (private)"), code(HEATMAPS),
-        md("## 12. Pack the results"), code(FINISH),
-    ]
+        cells.append(new_code_cell(f"%%writefile bleed/{m}.py\n{source}"))
+    return cells
+
+
+def notebook(cells):
     for i, c in enumerate(cells):
         c["id"] = f"cell-{i:02d}"
     return new_notebook(cells=cells, metadata={
@@ -203,7 +236,43 @@ def build():
         "language_info": {"name": "python"}})
 
 
+def build_step1():
+    md, code = new_markdown_cell, new_code_cell
+    return notebook([
+        md(STEP1_INTRO), code(FIND_DATA), *source_cells(["__init__", "data"]),
+        md("## Read the headers"), code(STEP1_SCAN), code(STEP1_SUMMARY)])
+
+
+def build_main():
+    md, code = new_markdown_cell, new_code_cell
+    return notebook([
+        md(INTRO), md("## 1. Settings"), code(SETTINGS),
+        md("## 2. Check the data and the GPU"), code(FIND_DATA), code(FIND_GPU),
+        *source_cells(MODULES),
+        md("## 3. Pretrained model"), code(PRETRAINED),
+        md("## 4. Labels\nOne row per image and subtype becomes one row per image, after "
+           "dropping duplicate rows."), code(LABELS),
+        md("## 5. Choose the patients\nThe patient ID is only in each file's header. This uses "
+           "the step 1 output if it is attached. If not, it reads the headers here, which is "
+           "slow, and prints the time left."), code(PATIENTS),
+        md("## 6. Prepare the images\nRaw pixels to Hounsfield units, then three contrast "
+           "windows as the three color channels."), code(CACHE),
+        md("## 7. Split by patient\nCheck the counts: a subtype with few validation patients "
+           "will have an uncertain score."), code(SPLIT),
+        md("## 8. Train"), code(TRAIN),
+        md("## 9. Scores per output\n`log_loss` should be below `baseline_log_loss`. "
+           "`auc_low` and `auc_high` are a 95% interval over patients, left empty when "
+           "fewer than 5 validation patients have that bleed."), code(EVALUATE),
+        code(CHARTS),
+        md("## 10. Heatmaps (private)"), code(HEATMAPS),
+        md("## 11. Pack the results"), code(FINISH),
+    ])
+
+
+NOTEBOOKS = {"step1_patient_ids.ipynb": build_step1, "brain_bleed_kaggle.ipynb": build_main}
+
 if __name__ == "__main__":
-    OUT.parent.mkdir(exist_ok=True)
-    nbformat.write(build(), OUT)
-    print("wrote", OUT)
+    FOLDER.mkdir(exist_ok=True)
+    for name, build in NOTEBOOKS.items():
+        nbformat.write(build(), FOLDER / name)
+        print("wrote", FOLDER / name)

@@ -61,6 +61,16 @@ def test_patient_ids_match_headers(root):
     assert got["ID_000000009"] == "ID_p00002"  # four slices per patient
 
 
+def test_saved_patient_ids_are_found_but_competition_folder_is_not_searched(tmp_path):
+    ids = pd.Series({"ID_a": "ID_1", "ID_b": "ID_2"}, name="patient")
+    for folder in ("competitions/rsna", "notebooks/me/step-1"):
+        (tmp_path / folder).mkdir(parents=True)
+    data.save_patient_ids(ids[:1], tmp_path / "competitions/rsna/patient_ids.csv")
+    assert data.load_patient_ids(tmp_path, skip=("competitions",)) is None
+    data.save_patient_ids(ids, tmp_path / "notebooks/me/step-1/patient_ids.csv")
+    assert data.load_patient_ids(tmp_path, skip=("competitions",)).to_dict() == ids.to_dict()
+
+
 def test_split_keeps_patients_apart(prepared):
     table, _ = prepared
     tr, va = data.split_by_patient(table)
