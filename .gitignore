@@ -1,0 +1,21 @@
+# RSNA data must never be redistributed: no scans, no images made from them, no labels
+*.dcm
+*.dicom
+*.npy
+*.npz
+stage_2_train*
+data/
+outputs/
+private_do_not_share/
+results.zip
+
+# trained weights are kept out of git
+*.pt
+*.pth
+
+__pycache__/
+*.pyc
+.pytest_cache/
+.ipynb_checkpoints/
+.venv/
+.gradio/
