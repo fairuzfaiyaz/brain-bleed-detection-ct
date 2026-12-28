@@ -140,3 +140,8 @@ from them, no label file and no trained weights.
   to measure it.
 - It was only checked on data from the same source, so it may do worse on other scanners and
   hospitals.
+
+## License
+
+The code is under the [MIT License](LICENSE). It does not cover the RSNA dataset, which has its own
+non-commercial terms.
