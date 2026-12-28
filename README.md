@@ -11,31 +11,47 @@ A slice can have several types at once.
 
 ## Results
 
-Trained on 33,903 slices from 850 patients and scored on 5,975 slices from 150 other patients.
-Five epochs took about 25 minutes on a free Kaggle T4 GPU.
+Trained on 134,988 slices from 3,400 patients and scored on 23,726 slices from 600 other patients.
+Five epochs took about 85 minutes on a free Kaggle T4 GPU.
 
-The weighted log loss, which counts "any" twice as the competition did, is **0.126**. Always
-guessing the average would give 0.253. Lower is better.
+The weighted log loss, which counts "any" twice as the competition did, is **0.081**. Always
+guessing the average would give 0.218. Lower is better.
 
 | Output | Bleed slices | Bleed patients | Log loss | Log loss of guessing | AUC | AUC, 95% interval |
 |---|---|---|---|---|---|---|
-| any | 978 | 66 | 0.219 | 0.447 | 0.947 | 0.912 to 0.970 |
-| epidural | 5 | 2 | 0.011 | 0.008 | 0.564 | too few patients |
-| intraparenchymal | 297 | 42 | 0.070 | 0.198 | 0.978 | 0.968 to 0.986 |
-| intraventricular | 243 | 33 | 0.054 | 0.171 | 0.982 | 0.966 to 0.993 |
-| subarachnoid | 302 | 30 | 0.106 | 0.200 | 0.950 | 0.925 to 0.973 |
-| subdural | 527 | 34 | 0.199 | 0.302 | 0.927 | 0.877 to 0.958 |
+| any | 3,094 | 229 | 0.131 | 0.388 | **0.973** | 0.968 to 0.978 |
+| epidural | 79 | 8 | 0.020 | 0.022 | **0.934** | 0.862 to 0.977 |
+| intraparenchymal | 1,068 | 153 | 0.056 | 0.184 | **0.982** | 0.976 to 0.987 |
+| intraventricular | 717 | 99 | 0.033 | 0.136 | **0.993** | 0.991 to 0.995 |
+| subarachnoid | 1,079 | 114 | 0.089 | 0.185 | **0.955** | 0.943 to 0.965 |
+| subdural | 1,392 | 99 | 0.109 | 0.224 | **0.961** | 0.950 to 0.971 |
 
 ![AUC per output with 95% intervals](docs/images/auc.png)
 
-- **Five of the six outputs work well**, with an AUC from 0.93 to 0.98.
-- **Epidural does not work.** Its log loss is worse than guessing. Training had only 11 patients
-  with this type and validation had 2, so its AUC says very little either way.
-- **The model overfits a little.** Validation loss was lowest after epoch 3 (0.105) and ended at
-  0.110. The last epoch is reported because that was decided before training.
+- **All six outputs beat guessing**, with an AUC from 0.93 to 0.99.
+- **Epidural is the weakest and least certain.** Only 52 training patients and 8 validation patients
+  have it, and its log loss is only a little better than guessing.
+- **Overfitting is small.** Validation loss was lowest after epoch 4 (0.071) and ended at 0.073. The
+  last epoch is reported because that was decided before training.
 
-These are scores on a random 1,000-patient subset, not on the competition's test set, so they
+These are scores on a random 4,000-patient subset, not on the competition's test set, so they
 cannot be compared with its leaderboard.
+
+### More patients helped
+
+| | 1,000 patients | 4,000 patients |
+|---|---|---|
+| Weighted log loss | 0.126 | 0.081 |
+| Weighted log loss of guessing | 0.253 | 0.218 |
+| AUC, any | 0.947 | 0.973 |
+| AUC, epidural | 0.564 | 0.934 |
+| AUC, intraparenchymal | 0.978 | 0.982 |
+| AUC, intraventricular | 0.982 | 0.993 |
+| AUC, subarachnoid | 0.950 | 0.955 |
+| AUC, subdural | 0.927 | 0.961 |
+
+The two runs were scored on different validation patients, so small differences mean little. The
+first run had only 2 validation patients with an epidural bleed.
 
 <details>
 <summary>ROC curves and training curve</summary>
@@ -67,8 +83,8 @@ cannot be compared with its leaderboard.
 
 Follow the [step-by-step guide](docs/KAGGLE_GUIDE.md). It uses one notebook,
 [brain_bleed_kaggle.ipynb](notebooks/brain_bleed_kaggle.ipynb), with the competition data as its only
-input. It runs on a free Kaggle GPU and needs no installation. It trains on 4,000 patients by default.
-Set `N_PATIENTS = 1000` to repeat the run under Results.
+input. It runs on a free Kaggle GPU and needs no installation. It trains on 4,000 patients, the run
+shown under Results, in about 4 hours.
 
 ## Demo app
 
@@ -120,7 +136,7 @@ from them, no label file and no trained weights.
 ## Limits
 
 - The model sees one slice at a time and not the rest of the scan.
-- Do not rely on the epidural output. A 1,000-patient subset has too few examples to learn it or to
-  measure it. More patients is the first thing to try.
+- Epidural bleeds are rare, so that output is the least certain. More patients would help to train and
+  to measure it.
 - It was only checked on data from the same source, so it may do worse on other scanners and
   hospitals.

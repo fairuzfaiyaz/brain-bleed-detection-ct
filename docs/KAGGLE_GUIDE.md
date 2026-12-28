@@ -32,9 +32,9 @@ Click **Save Version**, choose **Save & Run All (Commit)**, then **Save**. You c
 
 | Part | Time with 4,000 patients |
 |---|---|
-| Reading the patient ID of 750,000 files | Not measured, limited to 4 hours |
-| Preparing about 160,000 images | About 45 minutes (estimate) |
-| Training, 5 epochs | About 1 hour 40 minutes (estimate) |
+| Reading the patient ID of 750,000 files | About 2 hours |
+| Preparing about 160,000 images | About 30 minutes |
+| Training, 5 epochs | About 1 hour 25 minutes |
 
 The version's **Logs** show the progress. Kaggle gives about 30 GPU hours a week and stops a run at
 12 hours.
