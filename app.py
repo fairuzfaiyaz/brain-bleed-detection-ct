@@ -25,7 +25,7 @@ NOTE = (
 
 QUICK_TEST_WARNING = (
     "\n\n**These weights come from the quick test, so the predictions mean nothing.** "
-    "Use `model.pt` from the real training run."
+    "Use the model file from the real training run."
 )
 
 
@@ -84,6 +84,7 @@ if __name__ == "__main__":
     parser.add_argument("--weights", default="model.pt")
     args = parser.parse_args()
     if not Path(args.weights).exists():
-        raise SystemExit(f"{args.weights} not found. Download model.pt from your Kaggle "
-                         "notebook's Output tab and put it next to app.py.")
+        raise SystemExit(f"{args.weights} not found. Download the .pt file from your "
+                         "Kaggle notebook's Output tab, put it next to app.py, and pass its "
+                         "name with --weights.")
     build(args.weights).launch()

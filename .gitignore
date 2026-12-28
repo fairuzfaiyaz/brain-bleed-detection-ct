@@ -4,7 +4,6 @@
 *.npy
 *.npz
 stage_2_train*
-patient_ids.csv
 data/
 outputs/
 private_do_not_share/

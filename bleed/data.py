@@ -83,7 +83,7 @@ def _read_patient_ids(job):
     return out
 
 
-def scan_patient_ids(folder, images, workers=16, max_minutes=90, limit=None, seed=0):
+def scan_patient_ids(folder, images, workers=32, max_minutes=240, limit=None, seed=0):
     """Read PatientID from the DICOM headers, in parallel and in random order.
 
     The training set has about 750,000 files, so the scan has a time limit. If it
@@ -107,22 +107,6 @@ def scan_patient_ids(folder, images, workers=16, max_minutes=90, limit=None, see
                 break
     print(f"  read {len(rows):,} headers in {(time.time() - start) / 60:.1f} min")
     return pd.Series(dict(rows), name="patient")
-
-
-def save_patient_ids(patients, path):
-    patients.rename_axis("image").to_csv(path)
-
-
-def load_patient_ids(input_dir, skip):
-    """Patient IDs saved by the step 1 notebook, or None if it is not attached.
-
-    `skip` names the competition folders, which are far too large to search.
-    """
-    for folder in sorted(Path(input_dir).iterdir()):
-        if folder.name not in skip:
-            for path in folder.rglob("patient_ids.csv"):
-                return pd.read_csv(path, index_col="image", dtype=str)["patient"]
-    return None
 
 
 def choose_patients(patients, n_patients, seed=0):

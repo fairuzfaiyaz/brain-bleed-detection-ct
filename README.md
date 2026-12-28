@@ -54,7 +54,7 @@ cannot be compared with its leaderboard.
    12-bit files have a wrapped offset, which is repaired.
 3. **Three windows.** Brain (level 40, width 80), blood (80, 200) and soft tissue (40, 380)
    become the three color channels.
-4. **Split by patient.** About 1,000 random patients, 15% of them for validation. No patient
+4. **Split by patient.** A random subset of patients, 15% of them for validation. No patient
    is in both parts, because neighboring slices are nearly identical.
 5. **Training.** ImageNet weights, six sigmoid outputs, binary cross-entropy. The last epoch is
    kept, so the validation score is not used to choose the model.
@@ -65,21 +65,21 @@ cannot be compared with its leaderboard.
 
 ## Train it on Kaggle
 
-Follow the [step-by-step guide](docs/KAGGLE_GUIDE.md). It uses two notebooks that need no
-installation: [step 1](notebooks/step1_patient_ids.ipynb) collects the patient IDs without a GPU,
-and [the main notebook](notebooks/brain_bleed_kaggle.ipynb) trains and scores the model on a free
-Kaggle GPU.
+Follow the [step-by-step guide](docs/KAGGLE_GUIDE.md). It uses one notebook,
+[brain_bleed_kaggle.ipynb](notebooks/brain_bleed_kaggle.ipynb), with the competition data as its only
+input. It runs on a free Kaggle GPU and needs no installation. It trains on 4,000 patients by default.
+Set `N_PATIENTS = 1000` to repeat the run under Results.
 
 ## Demo app
 
-You need Python 3.10 or newer. Put `model.pt` from your Kaggle run next to `app.py`, open a
-terminal in that folder, then:
+You need Python 3.10 or newer. Put the `.pt` file from your Kaggle run next to `app.py`, open
+a terminal in that folder, then:
 
 ```bash
 python -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-python app.py --weights model.pt
+python app.py --weights model_4000_patients.pt
 ```
 
 Open http://127.0.0.1:7860 in your browser.
@@ -98,7 +98,7 @@ computer. Its built-in examples are computer-made shapes, not real scans.
 | `bleed/heatmap.py` | Heatmap pictures |
 | `bleed/synthetic.py` | Fake CT files for the tests and the demo |
 | `app.py` | Demo app |
-| `scripts/build_notebook.py` | Builds the Kaggle notebooks from `bleed/` |
+| `scripts/build_notebook.py` | Builds the Kaggle notebook from `bleed/` |
 
 Run the tests, which use only fake scans:
 
