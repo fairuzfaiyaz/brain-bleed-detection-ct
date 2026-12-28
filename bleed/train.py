@@ -9,25 +9,23 @@ import torch.nn.functional as F
 from torch.utils.data import DataLoader, Dataset
 
 from . import CLASSES
+from .data import read_cached
 from .model import normalize
 
 
 class SliceDataset(Dataset):
-    """Reads uint8 images from the cache made by data.build_cache."""
+    """Reads the images prepared by data.build_cache."""
 
-    def __init__(self, table, cache_path):
-        self.rows = table["row"].to_numpy()
+    def __init__(self, table, cache_dir):
+        self.images = table.index.to_numpy(dtype=str)  # one block, cheap to share with workers
         self.targets = torch.from_numpy(table[CLASSES].to_numpy("float32", copy=True))
-        self.cache_path = str(cache_path)
-        self.cache = None
+        self.cache_dir = str(cache_dir)
 
     def __len__(self):
-        return len(self.rows)
+        return len(self.images)
 
     def __getitem__(self, i):
-        if self.cache is None:  # open once per worker
-            self.cache = np.load(self.cache_path, mmap_mode="r")
-        return torch.from_numpy(np.array(self.cache[self.rows[i]])), self.targets[i]
+        return torch.from_numpy(read_cached(self.cache_dir, self.images[i])), self.targets[i]
 
 
 def augment(x):
@@ -45,9 +43,9 @@ def augment(x):
     return F.grid_sample(x, grid, padding_mode="border", align_corners=False)
 
 
-def make_loader(table, cache_path, batch_size, train, workers):
+def make_loader(table, cache_dir, batch_size, train, workers):
     return DataLoader(
-        SliceDataset(table, cache_path), batch_size=batch_size, shuffle=train,
+        SliceDataset(table, cache_dir), batch_size=batch_size, shuffle=train,
         drop_last=train and len(table) > batch_size, num_workers=workers,
         pin_memory=torch.cuda.is_available(), persistent_workers=workers > 0,
     )
@@ -71,7 +69,7 @@ def mean_bce(y, p):
     return float(-(y * np.log(p) + (1 - y) * np.log(1 - p)).mean())
 
 
-def fit(model, train_table, val_table, cache_path, device, epochs=5, batch_size=64,
+def fit(model, train_table, val_table, cache_dir, device, epochs=5, batch_size=64,
         lr=2e-4, weight_decay=1e-2, workers=4, seed=0):
     """Train and return (validation probabilities, history).
 
@@ -79,8 +77,8 @@ def fit(model, train_table, val_table, cache_path, device, epochs=5, batch_size=
     score would make that same validation score look better than it is.
     """
     torch.manual_seed(seed)
-    train_loader = make_loader(train_table, cache_path, batch_size, True, workers)
-    val_loader = make_loader(val_table, cache_path, batch_size * 2, False, workers)
+    train_loader = make_loader(train_table, cache_dir, batch_size, True, workers)
+    val_loader = make_loader(val_table, cache_dir, batch_size * 2, False, workers)
     model.to(device, memory_format=torch.channels_last)
 
     # Start each output at its real frequency, not at 50 percent.

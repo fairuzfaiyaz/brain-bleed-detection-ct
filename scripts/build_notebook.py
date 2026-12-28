@@ -131,13 +131,15 @@ print(f"Subset: {table['patient'].nunique():,} patients, {len(table):,} slices")
 """
 
 CACHE = """\
-need = len(table) * IMAGE_SIZE**2 * 3 / 1e9
+need = len(table) * IMAGE_SIZE**2 * 3 / 1e9 / 2  # PNG takes less than half of raw size
 free = shutil.disk_usage(SCRATCH).free / 1e9
 print(f"Needs {need:.1f} GB of scratch space, {free:.0f} GB free")
 if need > free - 2:
     raise RuntimeError("Not enough scratch space. Lower IMAGE_SIZE or N_PATIENTS.")
-CACHE = SCRATCH / "images.npy"
+CACHE = SCRATCH / "images"
 table = data.build_cache(TRAIN_DIR, table, IMAGE_SIZE, CACHE)
+used = sum(f.stat().st_size for f in os.scandir(CACHE)) / 1e9
+print(f"  prepared images take {used:.1f} GB")
 """
 
 SPLIT = """\

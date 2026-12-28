@@ -17,7 +17,7 @@ def prepared(root, tmp_path_factory):
     labels = data.load_labels(root / "stage_2_train.csv")
     patients = data.scan_patient_ids(root / "stage_2_train", labels.index, workers=2)
     table = labels.join(data.choose_patients(patients, 25), how="inner")
-    cache = tmp_path_factory.mktemp("cache") / "images.npy"
+    cache = tmp_path_factory.mktemp("cache") / "images"
     return data.build_cache(root / "stage_2_train", table, 64, cache, workers=2), cache
 
 
@@ -80,10 +80,9 @@ def test_split_keeps_patients_apart(prepared):
 
 def test_cache_skips_unreadable_and_keeps_order(root, prepared):
     table, cache = prepared
-    images = np.load(cache, mmap_mode="r")
     for image in table.index[[0, 7, -1]]:
         want = data.load_slice(root / "stage_2_train" / f"{image}.dcm", 64)
-        np.testing.assert_array_equal(images[table.loc[image, "row"]], want)
+        np.testing.assert_array_equal(data.read_cached(cache, image), want)
     assert "ID_000000000" not in table.index
 
 
@@ -151,7 +150,7 @@ def test_train_evaluate_save(prepared, tmp_path):
     M.save_checkpoint(tmp_path / "model.pt", model, {"image_size": 64})
     again, config = M.load_checkpoint(tmp_path / "model.pt")
     assert config == {"image_size": 64}
-    images = torch.from_numpy(np.load(cache)[va["row"].to_numpy()])
+    images = torch.from_numpy(np.stack([data.read_cached(cache, i) for i in va.index]))
     np.testing.assert_allclose(M.predict_with_heatmaps(again, images)[0].numpy(), probs, atol=1e-4)
     assert heatmap.save_examples(again, va, cache, probs, tmp_path / "h", torch.device("cpu")) > 0
 

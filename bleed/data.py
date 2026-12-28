@@ -9,6 +9,7 @@ import pandas as pd
 import pydicom
 import torch
 import torch.nn.functional as F
+from PIL import Image
 from sklearn.model_selection import GroupShuffleSplit
 
 from . import CLASSES
@@ -158,16 +159,22 @@ def class_counts(train, val):
 
 # ---------------------------------------------------------------- image cache
 
+def read_cached(cache_dir, image):
+    """One prepared slice from build_cache, as a size x size x 3 uint8 array."""
+    with Image.open(f"{cache_dir}/{image}.png") as f:
+        return np.array(f)
+
+
 def _cache_chunk(job):
-    folder, cache_path, shape, rows = job
-    out = np.lib.format.open_memmap(cache_path, mode="r+", shape=shape, dtype=np.uint8)
+    folder, cache_dir, size, images = job
     failed = []
-    for i, image in rows:
+    for image in images:
         try:
-            out[i] = load_slice(f"{folder}/{image}.dcm", shape[1])
+            img = load_slice(f"{folder}/{image}.dcm", size)
         except Exception as e:
             failed.append((image, f"{type(e).__name__}: {e}"))
-    out.flush()
+        else:  # a full disk must stop the run, so saving is not inside the try
+            Image.fromarray(img).save(f"{cache_dir}/{image}.png", compress_level=1)
     return failed
 
 
@@ -175,19 +182,14 @@ def _one_thread():
     torch.set_num_threads(1)
 
 
-def build_cache(folder, table, size, cache_path, workers=8):
-    """Decode every slice once into one uint8 file, so each epoch reads fast.
+def build_cache(folder, table, size, cache_dir, workers=8):
+    """Prepare every slice once and save it as a lossless PNG, so each epoch reads fast.
 
-    Returns the table without unreadable slices, plus a `row` column that points
-    into the cache.
+    Returns the table without unreadable slices.
     """
-    cache_path = Path(cache_path)
-    cache_path.parent.mkdir(parents=True, exist_ok=True)
-    shape = (len(table), size, size, 3)
-    np.lib.format.open_memmap(cache_path, mode="w+", shape=shape, dtype=np.uint8).flush()
-    table = table.assign(row=np.arange(len(table)))
-    rows = list(zip(table["row"].tolist(), table.index.tolist()))
-    jobs = [(str(folder), str(cache_path), shape, rows[i:i + 100])
+    Path(cache_dir).mkdir(parents=True, exist_ok=True)
+    rows = table.index.tolist()
+    jobs = [(str(folder), str(cache_dir), size, rows[i:i + 100])
             for i in range(0, len(rows), 100)]
     failed, start, last = [], time.time(), time.time()
     with get_context("fork").Pool(workers, initializer=_one_thread) as pool:
