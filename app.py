@@ -23,9 +23,13 @@ NOTE = (
 )
 
 
-def make_predictor(weights):
-    model, config = load_checkpoint(weights)
-    size = config["image_size"]
+QUICK_TEST_WARNING = (
+    "\n\n**These weights come from the quick test, so the predictions mean nothing.** "
+    "Use `model.pt` from the real training run."
+)
+
+
+def make_predictor(model, size):
 
     def run(path, target):
         if not path:
@@ -53,9 +57,11 @@ def example_files():
 
 
 def build(weights):
-    run = make_predictor(weights)
+    model, config = load_checkpoint(weights)
+    run = make_predictor(model, config["image_size"])
+    note = NOTE + (QUICK_TEST_WARNING if config.get("quick_test") else "")
     with gr.Blocks(title="Brain bleed detection on CT", analytics_enabled=False) as demo:
-        gr.Markdown(f"# Brain bleed detection on CT\n{NOTE}")
+        gr.Markdown(f"# Brain bleed detection on CT\n{note}")
         with gr.Row():
             with gr.Column():
                 file = gr.File(label="CT slice (.dcm)", type="filepath")

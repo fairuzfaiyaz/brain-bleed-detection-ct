@@ -8,7 +8,7 @@ patient_ids.csv
 data/
 outputs/
 private_do_not_share/
-results.zip
+*.zip
 
 # trained weights are kept out of git
 *.pt

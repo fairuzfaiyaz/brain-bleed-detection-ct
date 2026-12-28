@@ -51,7 +51,8 @@ the time left. It is done when the log says **ALL DONE: patient_ids.csv saved**.
 
 1. In `brain_bleed_kaggle`, leave `QUICK_TEST = True` in the Settings cell.
 2. Click **Run All**.
-3. Wait until the last cell prints **ALL DONE (quick test: these scores mean nothing yet)**.
+3. Wait until the last cell prints **ALL DONE (quick test: these scores mean nothing yet)**. Its
+   files start with `quick_test_`. You do not need them.
 
 If a cell turns red, stop there. The last lines under it say what went wrong, and the table at the
 end of this page covers the common cases.
@@ -79,9 +80,15 @@ Kaggle gives about 30 GPU hours a week and stops a run at 12 hours.
 
 ## 8. Get the results
 
-1. Open the finished version and go to its **Output** tab.
-2. Download **results.zip**. It has only scores and charts, so it is safe to share.
-3. Download **model.pt** and keep it for the demo app.
+1. Open the finished version and check its **Logs**. They should say **ALL DONE** without the words
+   "quick test". If they mention the quick test, this is not the real run: go back to step 7.
+2. Go to the **Output** tab. In the file list, click **scores_and_charts.zip** and download it. It
+   has only scores and charts, so it is safe to share.
+3. Download **model.pt** the same way and keep it for the demo app.
+
+Pick the files one by one. Kaggle's **Download All** button gives one large file that also contains
+`private_do_not_share`, the pictures made from real scans. Never share that file or put it on
+GitHub.
 
 ## Keep these private
 

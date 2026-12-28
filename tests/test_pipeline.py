@@ -158,10 +158,13 @@ def test_train_evaluate_save(prepared, tmp_path):
 
 def test_demo_app(tmp_path):
     import app
-    M.save_checkpoint(tmp_path / "model.pt", M.build_model(pretrained=False), {"image_size": 64})
-    run = app.make_predictor(tmp_path / "model.pt")
+    model = M.build_model(pretrained=False).eval()
+    run = app.make_predictor(model, 64)
     (path, target), *_ = app.example_files()
     rows, gray, heat = run(path, target)
     assert [r[0] for r in rows] == CLASSES
     assert gray.shape == (64, 64) and heat.shape == (64, 64, 3)
-    app.build(tmp_path / "model.pt")
+    for quick in (True, False):  # the page must say so if the weights are only a test
+        M.save_checkpoint(tmp_path / "m.pt", model, {"image_size": 64, "quick_test": quick})
+        page = str(app.build(tmp_path / "m.pt").get_config_file())
+        assert ("predictions mean nothing" in page) == quick

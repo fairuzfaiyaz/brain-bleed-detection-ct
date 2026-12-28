@@ -153,7 +153,8 @@ config = dict(image_size=IMAGE_SIZE, epochs=EPOCHS, batch_size=BATCH_SIZE, lr=LE
 probs, history = train.fit(model, train_table, val_table, CACHE, device, epochs=EPOCHS,
                            batch_size=BATCH_SIZE, lr=LEARNING_RATE,
                            workers=os.cpu_count(), seed=SEED)
-M.save_checkpoint(WORK / "model.pt", model, config)
+model_file = WORK / ("quick_test_model.pt" if QUICK_TEST else "model.pt")
+M.save_checkpoint(model_file, model, config)
 """
 
 EVALUATE = """\
@@ -176,12 +177,14 @@ print(n, "heatmap pictures saved in private_do_not_share. Look at them, but do n
 """
 
 FINISH = """\
-with zipfile.ZipFile(WORK / "results.zip", "w", zipfile.ZIP_DEFLATED) as z:
+scores_file = WORK / ("quick_test_scores.zip" if QUICK_TEST else "scores_and_charts.zip")
+with zipfile.ZipFile(scores_file, "w", zipfile.ZIP_DEFLATED) as z:
     for f in sorted((WORK / "results").iterdir()):
         z.write(f, f.name)
 print("ALL DONE" + (" (quick test: these scores mean nothing yet)" if QUICK_TEST else ""))
-print("results.zip: scores and charts, safe to share")
-print("model.pt: trained weights, for the demo app")
+print(f"{scores_file.name}: scores and charts, safe to share")
+print(f"{model_file.name}: trained weights" + ("" if QUICK_TEST else ", for the demo app"))
+print("Do not share Kaggle's 'Download All' file: it includes pictures of real scans.")
 """
 
 
