@@ -11,8 +11,40 @@ A slice can have several types at once.
 
 ## Results
 
-The model has not been trained on the real data yet. This section will hold the log loss and
-AUC of each output, measured on patients the model never saw.
+Trained on 33,903 slices from 850 patients and scored on 5,975 slices from 150 other patients.
+Five epochs took about 25 minutes on a free Kaggle T4 GPU.
+
+The weighted log loss, which counts "any" twice as the competition did, is **0.126**. Always
+guessing the average would give 0.253. Lower is better.
+
+| Output | Bleed slices | Bleed patients | Log loss | Log loss of guessing | AUC | AUC, 95% interval |
+|---|---|---|---|---|---|---|
+| any | 978 | 66 | 0.219 | 0.447 | 0.947 | 0.912 to 0.970 |
+| epidural | 5 | 2 | 0.011 | 0.008 | 0.564 | too few patients |
+| intraparenchymal | 297 | 42 | 0.070 | 0.198 | 0.978 | 0.968 to 0.986 |
+| intraventricular | 243 | 33 | 0.054 | 0.171 | 0.982 | 0.966 to 0.993 |
+| subarachnoid | 302 | 30 | 0.106 | 0.200 | 0.950 | 0.925 to 0.973 |
+| subdural | 527 | 34 | 0.199 | 0.302 | 0.927 | 0.877 to 0.958 |
+
+![AUC per output with 95% intervals](docs/images/auc.png)
+
+- **Five of the six outputs work well**, with an AUC from 0.93 to 0.98.
+- **Epidural does not work.** Its log loss is worse than guessing. Training had only 11 patients
+  with this type and validation had 2, so its AUC says very little either way.
+- **The model overfits a little.** Validation loss was lowest after epoch 3 (0.105) and ended at
+  0.110. The last epoch is reported because that was decided before training.
+
+These are scores on a random 1,000-patient subset, not on the competition's test set, so they
+cannot be compared with its leaderboard.
+
+<details>
+<summary>ROC curves and training curve</summary>
+
+![ROC curve per output](docs/images/roc.png)
+
+![Training and validation loss per epoch](docs/images/training.png)
+
+</details>
 
 ## How it works
 
@@ -40,12 +72,17 @@ Kaggle GPU.
 
 ## Demo app
 
-Put `model.pt` from your Kaggle run next to `app.py`, then:
+You need Python 3.10 or newer. Put `model.pt` from your Kaggle run next to `app.py`, open a
+terminal in that folder, then:
 
 ```bash
+python -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 python app.py --weights model.pt
 ```
+
+Open http://127.0.0.1:7860 in your browser.
 
 Upload a CT slice (`.dcm`) to see the six probabilities and a heatmap. The app runs on your own
 computer. Its built-in examples are computer-made shapes, not real scans.
@@ -83,7 +120,7 @@ from them, no label file and no trained weights.
 ## Limits
 
 - The model sees one slice at a time and not the rest of the scan.
-- The rarest subtype, epidural, has few examples in a 1,000-patient subset, so its score is the
-  least certain.
+- Do not rely on the epidural output. A 1,000-patient subset has too few examples to learn it or to
+  measure it. More patients is the first thing to try.
 - It was only checked on data from the same source, so it may do worse on other scanners and
   hospitals.
